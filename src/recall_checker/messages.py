@@ -2,10 +2,26 @@
 
 from __future__ import annotations
 
+import re
+
 from .config import Tier
 from .sources.base import Recall
 
 MAX_IN_NOTIFICATION = 20
+# Only characters every markdown reader lets a backslash escape: "<" isn't one (_plain).
+_MARKDOWN = re.compile(r"[\\`*_\[\]]|^[#>]")
+
+
+def _plain(text: str) -> str:
+    """Feed or Homebox text for a markdown message: one line, shown as typed."""
+    return _MARKDOWN.sub(r"\\\g<0>", " ".join(text.split())).replace("<", "&lt;")
+
+
+def _link(text: str, url: str) -> str:
+    # A bracket or space in the URL would end the link early.
+    for char, code in ((" ", "%20"), ("(", "%28"), (")", "%29"), ("<", "%3C"), (">", "%3E")):
+        url = url.replace(char, code)
+    return f"[{_plain(text)}]({url})"
 
 
 def maintenance_text(recall: Recall, tier: Tier, ui_link: str = "") -> str:
@@ -43,14 +59,14 @@ def notification(entries: list[dict], ui_base: str = "") -> tuple[str, str]:
     parts = []
     for e in entries[:MAX_IN_NOTIFICATION]:
         item, recall, tier = e["item"], e["recall"], e["tier"]
-        block = [f"**{item['name']}** ({tier.name} confidence)"]
+        block = [f"**{_plain(item['name'])}** ({tier.name} confidence)"]
         if item.get("location"):
-            block[0] += f" — {item['location']}"
-        block.append(f"[{recall.title}]({recall.link})" if recall.link else recall.title)
+            block[0] += f" — {_plain(item['location'])}"
+        block.append(_link(recall.title, recall.link) if recall.link else _plain(recall.title))
         if recall.hazards:
-            block.append(f"Hazard: {' '.join(recall.hazards)[:300]}")
+            block.append(f"Hazard: {_plain(' '.join(recall.hazards)[:300])}")
         if recall.remedies:
-            block.append(f"Remedy: {' '.join(recall.remedies)[:300]}")
+            block.append(f"Remedy: {_plain(' '.join(recall.remedies)[:300])}")
         links = [f"[Homebox item]({e['item_link']})"]
         if ui_base:
             links.append(f"[Review match]({ui_base}/match/{e['match_id']})")

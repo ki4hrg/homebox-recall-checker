@@ -36,6 +36,7 @@ NoticeCode = Annotated[str, Query(alias="notice")]
 NOTICES: dict[str, tuple[str, bool]] = {
     "check-started": ("Check started. Reload in a minute for the results.", True),
     "check-running": ("A check is already running.", True),
+    "check-recent": ("A check just finished. Try again in a minute.", False),
     "writeback-failed": (
         "Saved, but couldn't write to Homebox. The next check retries it; the container log "
         "has the details.",
@@ -198,6 +199,8 @@ def create_app(runner: Runner) -> FastAPI:
         # Runner.run holds a lock, so a second start while one runs does nothing either way.
         if runner.running:
             return RedirectResponse("/?notice=check-running", status_code=303)
+        if runner.cooling_down:
+            return RedirectResponse("/?notice=check-recent", status_code=303)
         threading.Thread(target=runner.run, daemon=True, name="manual-check").start()
         return RedirectResponse("/?notice=check-started", status_code=303)
 

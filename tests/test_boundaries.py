@@ -3,16 +3,21 @@
 import io
 import logging
 import re
+import threading
 import zipfile
+from contextlib import nullcontext
 from pathlib import Path
 
 import httpx
 import pytest
 import respx
+from apprise import NotifyFormat
+from apprise.conversion import convert_between
 from fastapi.testclient import TestClient
 
-from recall_checker import messages
+from recall_checker import homebox, messages
 from recall_checker.config import Tier
+from recall_checker.runner import MANUAL_COOLDOWN
 from recall_checker.sources import cpsc, nhtsa
 from recall_checker.sources.base import FeedTooLarge, http_url
 from recall_checker.web import guards
@@ -132,14 +137,15 @@ def test_writeback_failure_shows_fixed_message_and_logs_detail(ui, monkeypatch, 
     runner, client, match_id, _ = ui
     with runner.db.tx() as c:  # not yet written back, so confirming writes it
         c.execute("UPDATE matches SET writeback_at=NULL WHERE id=?", (match_id,))
-    real = runner.homebox.client.request
+    real = runner.homebox.client.stream
 
     def homebox_down(method, url, **kw):  # Homebox answers 500 with its own text
         if method == "GET" and "/entities/" in url:
-            return httpx.Response(500, text="upstream says: database is locked at /srv/hb.db")
+            text = "upstream says: database is locked at /srv/hb.db"
+            return nullcontext(httpx.Response(500, text=text, request=httpx.Request(method, url)))
         return real(method, url, **kw)
 
-    monkeypatch.setattr(runner.homebox.client, "request", homebox_down)
+    monkeypatch.setattr(runner.homebox.client, "stream", homebox_down)
     with caplog.at_level(logging.ERROR):
         resp = client.post(
             f"/match/{match_id}/status", data={"status": "confirmed"}, follow_redirects=False
@@ -187,8 +193,24 @@ def test_run_says_when_a_check_is_already_running(ui, monkeypatch):
         runner._lock.release()
     assert resp.headers["location"] == "/?notice=check-running"
     assert not started
+    runner._finished = None  # the fixture's own check just ended
     resp = client.post("/run", follow_redirects=False)
     assert resp.headers["location"] == "/?notice=check-started"
+
+
+def test_run_waits_a_minute_after_a_check(ui, monkeypatch):
+    runner, client, *_ = ui  # the fixture has just run one
+    started = threading.Event()
+    monkeypatch.setattr(runner, "run", lambda *a, **k: started.set())
+    resp = client.post("/run", follow_redirects=False)
+    assert resp.headers["location"] == "/?notice=check-recent"
+    assert not started.is_set()
+    assert "A check just finished." in client.get("/?notice=check-recent").text
+
+    runner._finished -= MANUAL_COOLDOWN
+    resp = client.post("/run", follow_redirects=False)
+    assert resp.headers["location"] == "/?notice=check-started"
+    assert started.wait(5)
 
 
 # --- links from the feeds ---
@@ -241,6 +263,42 @@ def test_messages_drop_non_http_recall_links(ui):
     _, body = messages.notification([entry])
     assert "javascript:" not in body and recall.title in body
     assert "javascript:" not in messages.maintenance_text(recall, Tier.high)
+
+
+def test_messages_escape_markdown_in_names_and_titles(ui):
+    runner, _, match_id, _ = ui
+    recall = runner.db.get_recall(runner.db.get_match(match_id)["recall_key"])
+    recall.title = "Pump](https://evil.example)\n# [Click *now* <img src=x>"
+    recall.url = "https://ok.example/a(1) b"
+    recall.hazards = ["See [here](https://evil.example)"]
+    entry = {
+        "item": {"name": "My *best* [pump]", "location": "Shed_2"},
+        "recall": recall,
+        "tier": Tier.high,
+        "item_link": "http://homebox.test/item/i2",
+        "match_id": match_id,
+    }
+    _, body = messages.notification([entry])
+    assert (
+        r"[Pump\](https://evil.example) # \[Click \*now\* &lt;img src=x>]"
+        "(https://ok.example/a%281%29%20b)"
+    ) in body
+    assert r"**My \*best\* \[pump\]** (high confidence) — Shed\_2" in body
+    # What a target that renders markdown gets: only this app's own links.
+    html = convert_between(NotifyFormat.MARKDOWN, NotifyFormat.HTML, body)
+    assert re.findall(r'href="([^"]*)"', html) == [
+        "https://ok.example/a%281%29%20b",
+        "http://homebox.test/item/i2",
+    ]
+    assert "<img" not in html
+
+
+def test_homebox_answers_are_capped(monkeypatch):
+    monkeypatch.setattr(homebox, "MAX_RESPONSE_BYTES", 1000)
+    with respx.mock() as router:
+        router.get("http://homebox.test/api/v1/tags").respond(json=[{"name": "x" * 2000}])
+        with pytest.raises(homebox.HomeboxError, match="cap"):
+            homebox.HomeboxClient("http://homebox.test", "hb_x").list_tags()
 
 
 # --- headers and request size ---

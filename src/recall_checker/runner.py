@@ -23,6 +23,9 @@ from .writeback import WriteBack
 log = logging.getLogger(__name__)
 
 SYNC_OVERLAP = timedelta(days=2)
+# Seconds after a check before the UI may start another: each downloads both feeds and peaks at
+# about 190 MB, and the UI has no sign-in.
+MANUAL_COOLDOWN = 60
 
 
 def _release_memory() -> None:
@@ -68,11 +71,17 @@ class Runner:
         self.notifier = notifier
         self.writeback = WriteBack(homebox, settings.recall_tag_name)
         self._lock = threading.Lock()
+        self._finished: float | None = None  # monotonic time the last check ended
         self._index: RecallIndex | None = None
 
     @property
     def running(self) -> bool:
         return self._lock.locked()
+
+    @property
+    def cooling_down(self) -> bool:
+        """True for MANUAL_COOLDOWN seconds after a check, however it was started."""
+        return self._finished is not None and time.monotonic() - self._finished < MANUAL_COOLDOWN
 
     def item_link(self, item_id: str) -> str:
         return f"{self.s.homebox_link_base}/item/{item_id}"
@@ -214,6 +223,7 @@ class Runner:
             self.db.set_meta("last_run", json.dumps(asdict(res)))
             self._index = None
             _release_memory()
+            self._finished = time.monotonic()
             self._lock.release()
         log.info(
             "Check done in %.1fs: %d recalls (%d changed), %d items (%d refreshed), "

@@ -194,7 +194,7 @@ same middleware stack in `src/recall_checker/web/`, outermost first:
 | `/` | GET | none (network or proxy) | Host | `status` ∈ `new` `confirmed` `dismissed` `all`; `tier` ∈ empty `low` `medium` `high`; `notice` ∈ the codes in `NOTICES` or `test`. Anything else: 400 | Reads SQLite: matches, items, recalls, last run. `notice=test` shows the last test-notification result held in memory |
 | `/match/{match_id}` | GET | none | Host | `match_id` an integer 1 to 2⁶³−1 (400), unknown 404; `notice` as above | Reads SQLite: the item (serial number, location, purchase date) and the recall |
 | `/match/{match_id}/status` | POST | none | Host, cross-site, body size | `match_id` as above; form `status` ∈ `new` `confirmed` `dismissed` (400); unknown match 404 | Writes the match status. `confirmed` with `WRITEBACK` on: a `Recall` tag and a maintenance entry in Homebox, with the API key. A failed write-back keeps the status, logs the detail and redirects with `notice=writeback-failed`; the next check retries it |
-| `/run` | POST | none | Host, cross-site, body size | none | Starts a check in a thread unless one is running (`Runner.run` holds a lock): both feeds, Homebox reads, notifications, write-back |
+| `/run` | POST | none | Host, cross-site, body size | none | Starts a check in a thread unless one is running (`Runner.run` holds a lock) or one finished in the last minute (`MANUAL_COOLDOWN`): both feeds, Homebox reads, notifications, write-back |
 | `/test-notify` | POST | none | Host, cross-site, body size | none | Sends a test message to every Apprise target; keeps the result (with Apprise's reason on a failure) in memory and redirects to `/?notice=test` |
 | `/api/health` | GET | none | Host (loopback always passes) | none | Nothing: `{ ok, revision, version }` |
 | `/healthz` (deprecated) | GET | none | Host | none | Reads SQLite: the last run |
@@ -228,6 +228,8 @@ so a link can't put its own words on the page.
   are `http(s)` URLs (`Recall.link`, `Recall.image_links`); anything else is shown as text or
   dropped.
 - **Homebox** answers are trusted as the user's own inventory, but its error text goes only to
-  the log.
+  the log, and an answer over 32 MB is refused.
+- **Notifications** are markdown: recall and item text is escaped (`messages._plain`), so it
+  can't add links or formatting.
 - **SQL** is parameterised throughout (`db.py`); the database is one file under `DATA_DIR`.
 - **Templates** autoescape (`.html`), and none marks a value safe.
