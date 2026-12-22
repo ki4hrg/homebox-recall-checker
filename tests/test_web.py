@@ -79,6 +79,7 @@ def web(env, monkeypatch):  # noqa: F811
     router.route(host="checker.test").pass_through()
     runner.run()
     sleeper = next(r for r in runner.db.list_matches() if r["item_id"] == "i2")
+    runner._finished = None  # past the cooldown the check above starts
     runs = []
     monkeypatch.setattr(runner, "run", lambda *a, **k: runs.append(1))
 

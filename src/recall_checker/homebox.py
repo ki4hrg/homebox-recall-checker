@@ -7,9 +7,14 @@ from collections.abc import Iterator
 
 import httpx
 
+from .sources.base import FeedTooLarge, read_limited
+
 log = logging.getLogger(__name__)
 
 PAGE_SIZE = 100
+# Homebox is trusted, but a wrong HOMEBOX_URL or a broken server shouldn't fill a small host's
+# memory. A page of 100 item summaries is well under 1 MB.
+MAX_RESPONSE_BYTES = 32 * 1024 * 1024
 
 
 class HomeboxError(RuntimeError):
@@ -66,10 +71,21 @@ class HomeboxClient:
         self.headers = {"Authorization": token, "Accept": "application/json"}
 
     def _req(self, method: str, path: str, **kw) -> httpx.Response:
-        resp = self.client.request(method, self.base + path, headers=self.headers, **kw)
-        if resp.status_code >= 400:
-            raise HomeboxError(f"{method} {path} -> {resp.status_code}: {resp.text[:300]}")
-        return resp
+        body = bytearray()
+        with self.client.stream(method, self.base + path, headers=self.headers, **kw) as resp:
+            try:
+                read_limited(resp, MAX_RESPONSE_BYTES, body.extend)
+            except FeedTooLarge as exc:
+                raise HomeboxError(f"{method} {path} -> {resp.status_code}: {exc}") from exc
+        # The body is decoded already, so only its type is carried over, not its encoding.
+        whole = httpx.Response(
+            resp.status_code,
+            headers={"Content-Type": resp.headers.get("Content-Type", "application/json")},
+            content=bytes(body),
+        )
+        if whole.status_code >= 400:
+            raise HomeboxError(f"{method} {path} -> {whole.status_code}: {whole.text[:300]}")
+        return whole
 
     def status(self) -> dict:
         return self._req("GET", "/status").json()
