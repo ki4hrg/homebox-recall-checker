@@ -1,3 +1,5 @@
+import pytest
+
 from recall_checker.config import Tier
 from recall_checker.matching import is_model_like, model_tokens, norm_model, snippet
 
@@ -75,6 +77,14 @@ def test_unrelated_item_no_match(matcher):
 
 def test_generic_manufacturer_ignored(matcher):
     assert matcher.match_item(item(name="Space heater", manufacturer="Generic")) == []
+
+
+@pytest.mark.parametrize("placeholder", ["Generic", "Unknown", "N/A", "No brand", "Custom"])
+def test_placeholder_manufacturer_matches_by_name_like_a_blank_one(matcher, placeholder):
+    blank = matcher.match_item(item(name="Fisher-Price Rock n Play Sleeper"))
+    assert blank  # the firm's name is in the item name
+    named = item(name="Fisher-Price Rock n Play Sleeper", manufacturer=placeholder)
+    assert matcher.match_item(named) == blank
 
 
 # --- regressions from real Homebox data (all were false positives, all dismissed) ---
