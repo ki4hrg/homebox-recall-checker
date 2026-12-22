@@ -17,7 +17,7 @@ Every decision below is in force.
 - [Python 3.13](#2026-11-16--python-313)
 - [Dependabot monthly, though the repo is public](#2026-11-16--dependabot-monthly-though-the-repo-is-public)
 - [Formatting commit](#2026-11-16--formatting-commit): one `ruff format` commit, ignored by `git blame`
-- [`/api/health` adds `version`; `/healthz` stays one release as a deprecated alias](#2026-11-16--apihealth-adds-version-healthz-stays-one-release-as-a-deprecated-alias)
+- [`/api/health` adds `version`; `/healthz` stays one release as a deprecated alias](#2026-11-16--apihealth-adds-version-healthz-stays-one-release-as-a-deprecated-alias): removed for 0.4.0
 - [Settings refuse a bad configuration at boot](#2026-11-16--settings-refuse-a-bad-configuration-at-boot)
 - [UI input refused with a 400; one error page; notices are codes](#2026-11-16--ui-input-refused-with-a-400-one-error-page-notices-are-codes)
 - [Security headers, with no inline style or script](#2026-11-16--security-headers-with-no-inline-style-or-script)
@@ -116,6 +116,8 @@ UI already shows both.
 file written for 0.2.x could override the image's healthcheck with it, and other people's installs
 are out of sight. The image's own healthcheck moved to `/api/health`. Rejected: removing it in
 0.3.0 (the plan's first answer to Q9); a redirect (a healthcheck client may not follow it).
+
+**2026-12-22: the alias is removed for 0.4.0** (#12). It now answers 404.
 
 ## 2026-11-16 — Settings refuse a bad configuration at boot
 

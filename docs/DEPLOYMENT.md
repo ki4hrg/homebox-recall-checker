@@ -57,10 +57,8 @@ or a Homebox outage never marks the container unhealthy; Homebox and feed failur
 log and the UI's last-run summary instead. `127.0.0.1` and `localhost` always pass the
 `ALLOWED_HOSTS` check, whatever it is set to. The compose example sets no healthcheck of its own.
 
-**`/healthz` is deprecated as of 0.3.0.** It still answers with its old body (`ok`, `running`,
-`last_run`, read from SQLite) and a `Deprecation: true` header, for a compose file or monitor
-that still calls it, and it will be removed in a later release. Point anything that uses it at
-`/api/health`.
+**`/healthz` is gone as of 0.4.0** (deprecated in 0.3.0) and answers 404. Point a compose file or
+monitor that still calls it at `/api/health` before upgrading.
 
 ## Required settings
 

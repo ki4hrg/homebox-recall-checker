@@ -89,5 +89,5 @@ Recorded in `docs/DECISIONS.md`: stays on the personal account, not the organiza
 deploy mode B (versioned releases, no webhook or `deploy` job, revision checked by hand);
 multi-arch release images; `compose.example.yml` is a user snippet, not a deployed stack; **no
 sign-in in the web UI** (the network or the proxy's auth decides who reaches it, with
-cross-site, `Host` and header guards in the app); `/api/health` also reports `version`, and
-`/healthz` stays for now as a deprecated alias; Dependabot monthly though the repo is public.
+cross-site, `Host` and header guards in the app); `/api/health` also reports `version`;
+Dependabot monthly though the repo is public.

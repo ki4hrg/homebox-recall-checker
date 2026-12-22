@@ -72,9 +72,8 @@ image built without the `GIT_REVISION` build arg); compare it with the release's
 the image's `org.opencontainers.image.revision` label. Upgrading and rolling back:
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
-**`/healthz` is deprecated** (0.3.0). It still answers as before (`ok`, `running`, `last_run`),
-with a `Deprecation` header, and goes away in a later release. If your compose file or a monitor
-calls it, switch to `/api/health`.
+**`/healthz` is gone** (0.4.0) and answers 404. If your compose file or a monitor calls it, switch
+to `/api/health`.
 
 ## Access and security
 

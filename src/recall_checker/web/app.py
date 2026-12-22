@@ -216,17 +216,4 @@ def create_app(runner: Runner) -> FastAPI:
             {"ok": True, "revision": revision, "version": version}, headers=NO_STORE
         )
 
-    # Deprecated: the health route before 0.3.0, kept with its old answer for anything that
-    # still polls it, and removed in a later release (docs/DEPLOYMENT.md). It reads SQLite.
-    @app.get("/healthz")
-    def healthz():
-        return JSONResponse(
-            {"ok": True, "running": runner.running, "last_run": last_run()},
-            headers={
-                **NO_STORE,
-                "Deprecation": "true",
-                "Link": '</api/health>; rel="successor-version"',
-            },
-        )
-
     return app

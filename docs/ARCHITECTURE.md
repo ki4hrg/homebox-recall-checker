@@ -196,7 +196,6 @@ same middleware stack in `src/recall_checker/web/`, outermost first:
 | `/run` | POST | none | Host, cross-site, body size | none | Starts a check in a thread unless one is running (`Runner.run` holds a lock): both feeds, Homebox reads, notifications, write-back |
 | `/test-notify` | POST | none | Host, cross-site, body size | none | Sends a test message to every Apprise target; keeps the result (with Apprise's reason on a failure) in memory and redirects to `/?notice=test` |
 | `/api/health` | GET | none | Host (loopback always passes) | none | Nothing: `{ ok, revision, version }` |
-| `/healthz` (deprecated) | GET | none | Host | none | Reads SQLite: the last run |
 | `/static/*` | GET | none | Host | Starlette's `StaticFiles` (stays inside the package's `static/`) | The stylesheet and the theme script |
 
 ## Errors
