@@ -26,7 +26,7 @@ services:
       # NHTSA_TYPES: C,E                              # C child seats, E equipment, T tires, V vehicles
       TZ: America/New_York
     # No healthcheck here: the image's own checks http://127.0.0.1:8080/api/health. If you
-    # override it, use /api/health; /healthz is deprecated and goes away in a later release.
+    # override it, use /api/health (/healthz is gone as of 0.4.0).
     volumes:
       - recall-checker-data:/data
     # The UI has no sign-in: anyone who reaches this port can confirm or dismiss matches.

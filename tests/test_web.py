@@ -187,12 +187,11 @@ def test_dockerfile_healthcheck_uses_api_health():
 
 
 @pytest.mark.parametrize("allowed", ["", "recalls.example.com", "*"])
-@pytest.mark.parametrize("path", ["/api/health", "/healthz"])
-def test_healthcheck_passes_host_guard(env, allowed, path):  # noqa: F811
+def test_healthcheck_passes_host_guard(env, allowed):  # noqa: F811
     # The Dockerfile HEALTHCHECK calls http://127.0.0.1:8080/api/health, whatever ALLOWED_HOSTS
-    # says; /healthz is the deprecated alias.
+    # says.
     client = app_with(env, allowed_hosts=allowed)
-    resp = client.get(path, headers={"Host": "127.0.0.1:8080"})
+    resp = client.get("/api/health", headers={"Host": "127.0.0.1:8080"})
     assert resp.status_code == 200 and resp.json()["ok"] is True
 
 
@@ -226,17 +225,13 @@ def test_api_health_touches_no_database(env, monkeypatch):  # noqa: F811
         if not name.startswith("_") and callable(getattr(runner.db, name)):
             monkeypatch.setattr(runner.db, name, boom)
     assert client.get("/api/health").status_code == 200
-    with pytest.raises(AssertionError):  # the old route reads it: the patch works
-        client.get("/healthz")
+    with pytest.raises(AssertionError):  # the list page reads it: the patch works
+        client.get("/")
 
 
-def test_healthz_is_a_deprecated_alias(env):  # noqa: F811
-    resp = app_with(env).get("/healthz")
-    assert resp.status_code == 200
-    assert resp.headers["deprecation"] == "true"
-    assert "/api/health" in resp.headers["link"]
-    assert resp.headers["cache-control"] == "no-store"
-    assert set(resp.json()) == {"ok", "running", "last_run"}  # its answer before 0.3.0
+def test_healthz_is_gone(env):  # noqa: F811
+    # A 404, so a healthcheck still pointed at the old route fails instead of passing.
+    assert app_with(env).get("/healthz").status_code == 404
 
 
 @pytest.mark.parametrize(
