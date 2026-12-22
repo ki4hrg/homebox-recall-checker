@@ -173,6 +173,15 @@ def brand_tokens(name: str) -> tuple[str, ...]:
     return tuple(w for w in words if w not in CORP_WORDS)
 
 
+def _known_brand(item: dict) -> tuple[str, ...]:
+    """The item's Manufacturer as brand tokens; empty when it's blank or a placeholder."""
+    name = item.get("manufacturer") or ""
+    manu = brand_tokens(name)
+    # As typed too: brand_tokens drops company words, so "No brand" becomes just "no".
+    typed = " ".join(_WORD.findall(name.lower()))
+    return () if {typed, " ".join(manu)} & GENERIC_BRANDS else manu
+
+
 def _stem(w: str) -> str:
     if len(w) > 4 and w.endswith("es") and not w.endswith("ses"):
         return w[:-2]
@@ -364,8 +373,8 @@ class Matcher:
 
     def _brand_hit(self, item: dict, p: _Prepared) -> str | None:
         """Return a human-readable reason if the item's brand matches the recall."""
-        manu = brand_tokens(item.get("manufacturer") or "")
-        if manu and " ".join(manu) not in GENERIC_BRANDS:
+        manu = _known_brand(item)
+        if manu:
             for b in p.brands:
                 if _brand_matches(manu, b):
                     return f"Manufacturer “{item['manufacturer']}” ≈ recalling firm “{' '.join(b)}”"
@@ -387,7 +396,7 @@ class Matcher:
             keys |= idx.by_model.get(m, set())
         for u in upcs:
             keys |= idx.by_upc.get(u, set())
-        manu = brand_tokens(item.get("manufacturer") or "")
+        manu = _known_brand(item)
         if manu:
             keys |= idx.by_word.get(manu[0], set())
         else:
@@ -491,7 +500,7 @@ class Matcher:
         if brand_reason:
             evidence.insert(0, Evidence("brand", brand_reason))
             if tier is None:
-                exclude = set(brand_tokens(item.get("manufacturer") or ""))
+                exclude = set(_known_brand(item))
                 for b in p.brands:
                     exclude |= set(b)
                 item_terms = name_tokens(item.get("name") or "", exclude)

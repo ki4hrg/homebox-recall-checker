@@ -120,9 +120,8 @@ list of `Evidence` (`signal`, `detail`, `snippet`) stored with the match and sho
 - The brand matches when the item's Manufacturer matches a recalling firm or all its words
   appear in the recall's product title and product names. With no Manufacturer, or a
   placeholder one (`GENERIC_BRANDS`: "generic", "unknown", "unbranded" and the like), it
-  matches when a firm's name is in the item name. But candidates are looked up by the item
-  name's words only when the Manufacturer is empty (`Matcher._candidates`): an item with a
-  placeholder Manufacturer reaches a recall only through a shared model or UPC.
+  matches when a firm's name is in the item name, and candidates are looked up by the item
+  name's words (`Matcher._candidates`).
 - **Purchase date** caps the match at low: bought more than `PURCHASE_GRACE_DAYS` after the
   recall date, or before the first affected unit was made (with 30 days of slack).
 
